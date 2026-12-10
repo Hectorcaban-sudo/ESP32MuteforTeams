@@ -2,60 +2,74 @@
 
 ![Mount mockup](case_mockup.png)
 
-The mount is two printed parts joined by a tilt hinge. It clips onto the bottom edge of your monitor, and the device hangs below it with the screen facing you. **Loosen the screw, tilt the case to the angle you want, then tighten the screw.**
+The mount is two printed parts joined by a tilt hinge. It clips onto the bottom edge of your monitor, and the device hangs below it with the screen facing you. To change the angle, loosen the bolt, tilt the case until it clicks into place, then tighten the bolt.
 
-| File | Part |
+## Print it
+
+1. Open **`print_plate.scad`** in [OpenSCAD](https://openscad.org) (free). Keep `monitor_clip_case.scad` in the same folder.
+2. Enter your measurements (see the next section) at the top of the file, or in **Window → Customizer**.
+3. Press **Render (F6)**, then use **File → Export → Export as STL**.
+4. Slice and print. Both parts are already in print position, so **don't rotate them**, and **no supports are needed**.
+
+![Print plate](print_plate_preview.png)
+
+| File | What it is |
 |---|---|
-| `mount_clip.stl` | The clip that hooks over the monitor edge. It has three hinge prongs and a pocket for the M5 nut |
-| `mount_case.stl` | The case that holds the board. It has two hinge prongs |
-| `monitor_clip_case.scad` | The editable model ([OpenSCAD](https://openscad.org), free) |
+| `print_plate.scad` | **Start here.** Your settings, with both parts laid out ready to print |
+| `monitor_clip_case.scad` | The model itself. Edit this only to change the design |
+| `print_plate.stl` | Both parts with the default settings (15 mm monitor edge, 5 mm board) |
+| `mount_case.stl`, `mount_clip.stl` | The same parts as separate files, already in print position |
 
-### Hardware
+### Print orientation
+- **Case: face-down**, with the screen side on the bed.
+- **Clip: on its left side,** with the hinge ear lying flat on the bed. The U-shaped arms then print in flat layers, which is the strongest way to print them, because they flex every time you clip the mount on.
 
-You need **one M5 × 25 mm bolt and one M5 nut**. A GoPro thumbscrew also works and is easier to turn by hand. The hinge uses GoPro's standard dimensions, so the case also fits any GoPro mount or swivel adapter. For example, a GoPro swivel adapter would let it turn side to side as well.
+I checked the exported plate for overhangs:
+- **The clip has none.**
+- **The case's only overhangs** are the 1 mm ledges on the snap tabs, the short bridges over the small holes and the nut pocket, the roof of the bolt hole, and the sides of the 0.8 mm hinge teeth. All of these print without supports.
 
-### Features
-- **Tilt range:** about 90° each way. I checked the model for collisions at every 30° step from −90° to +90°. Tilting forward (positive angles) points the screen up toward your eyes.
-- **Back is open.** The header pins, the TF card slot, and the board's BOOT/RST buttons all stay reachable. Jumper wires can push straight onto the headers.
-- **USB-C points down,** so the cable drops to the desk.
-- **The board snaps in from behind.** Four flexible tabs catch the edges of the circuit board. To remove it, pry the tabs outward.
-- **Small side holes** let you press BOOT/RST with a paperclip.
-- **Size:** at 0° the device hangs about **70 mm below the monitor's bottom edge**, about 20 mm more than the one-piece version because of the hinge. Tilting it forward makes it hang less low.
+### Material
+- **PETG is recommended,** because the snap tabs and the clip arm have to flex.
+- **PLA works too:** use 0.2 mm layers and 3 walls.
 
-## Before you print: measure two things
-
-Open `monitor_clip_case.scad` and set these at the top:
+## Measure first
 
 | Setting | What to measure | Default |
 |---|---|---|
 | `monitor_t` | How thick the monitor's bottom edge is front-to-back, about 10 mm up from the bottom | 15 mm |
 | `stack` | On the board: from the front of the screen glass to the back of the circuit board. Don't include the parts mounted on the back | 5.0 mm |
+| `front_lip_h` | Keep this below the height of your monitor's bottom bezel, or the lip will cover the edge of your picture | 6 mm |
 
-Also check `front_lip_h`. The front lip sits in front of the monitor's bottom bezel, so keep it shorter than that bezel, or it will cover the edge of your picture.
+Other settings in `print_plate.scad`:
+- **`grip`:** raise it if the clip is loose on the monitor, lower it if it's too tight.
+- **`clr`:** raise it if the board won't snap into the case.
+- **`hole_d`, `nut_af`:** raise these if the bolt or nut won't fit.
+- **`teeth`:** 24 gives a click every 15°, 36 every 10°, and 0 gives a smooth hinge held by friction only.
 
-If the clip is too loose, raise `grip`. If it's too tight, lower it.
+Print the clip on its own first (`print_parts = "clip"`) to check how it fits your monitor.
 
-To export the parts:
-1. Set `part = "clip"`, press **Render (F6)**, and use **File → Export → STL**.
-2. Repeat with `part = "case"`.
+## Hardware and assembly
 
-`part = "assembly"` shows a preview with a mock monitor. Change `tilt` to see other angles.
+You need **one M5 × 12 mm bolt and one M5 nut**. A washer under the bolt head helps.
 
-The STLs in this folder use the default values.
+1. Press the nut into the hex pocket on the inside face of the case's hinge ear.
+2. Put the two ears together, toothed faces touching.
+3. Push the bolt through from the outside of the clip and tighten it.
+4. To change the angle, loosen the bolt half a turn, tilt the case, and tighten it again.
 
-## Printing
-
-- Print both parts **lying on their front face** (the screen side). They need no supports.
-- **PETG is recommended,** because the snap tabs and the clip arm have to flex. PLA works too: use 0.2 mm layers and 3 walls.
-- Do a test print of the clip first. Every monitor edge is different.
-- To assemble:
-  1. Press the M5 nut into the hex pocket on the clip.
-  2. Slide the case's two prongs between the clip's three prongs.
-  3. Put the bolt through and tighten it until the angle holds.
+## Features
+- **Tilt range:** about 90° each way, clicking into place every 15°. Positive angles point the screen up toward your eyes.
+- **Checked in the model:**
+  - The case swings clear of the clip at every 30° step from −90° to +90°.
+  - The teeth fit together at 0°, 15°, 30° and 45°, and collide halfway between steps. That collision is what makes the click.
+- **Back is open.** The header pins, the TF card slot, and the board's BOOT/RST buttons stay reachable. Jumper wires can push straight onto the headers.
+- **USB-C points down,** so the cable drops to the desk.
+- **The board snaps in from behind.** Four flexible tabs catch the edges of the circuit board. To remove it, pry the tabs outward.
+- **Size:** at 0° the device hangs about 70 mm below the monitor's bottom edge. Tilting it forward makes it hang less low.
 
 ## Firmware
 
-The board sits upside down compared with how it ships. If the screen is upside down in the case, set `#define SCREEN_FLIP 1` near the top of `TeamsMuteButton.ino` and upload again. Touch needs no change, because a tap anywhere on the screen toggles mute.
+The board sits upside down compared with how it ships. If the screen is upside down in the case, set `#define SCREEN_FLIP 1` near the top of `TeamsMuteButton.ino` and upload again.
 
 ## Accuracy
 

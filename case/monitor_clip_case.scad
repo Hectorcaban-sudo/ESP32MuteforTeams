@@ -1,17 +1,17 @@
 // Monitor-clip case for Waveshare ESP32-C6-Touch-LCD-1.47 (Teams mute button)
 //
 // Two printed parts joined by a tilt hinge:
-//   CLIP - hooks over the bottom edge of the monitor, 3-prong hinge underneath
-//   CASE - holds the board, 2-prong hinge on top
-// The hinge is GoPro-style (M5 thumbscrew or M5 x 25 bolt + nut, tighten to hold the angle),
-// so the case also fits standard GoPro mounts and swivel adapters.
+//   CLIP - hooks over the bottom edge of the monitor, one hinge ear at its left end
+//   CASE - holds the board, one hinge ear on top
+// The hinge is a lap joint: one ear on the clip, one on the case, clamped by an M5 x 12 bolt
+// and nut. Radial teeth on the touching faces lock the tilt in 15-degree steps.
 // The board snaps in from the back (display facing out) and the back stays OPEN so the
 // header pins, TF slot and BOOT/RST stay reachable. The board is mounted USB-DOWN so the
 // cable drops to the desk (firmware: SCREEN_FLIP 1 if the picture is upside down).
 //
-// Print: both parts lying on their FRONT face, no supports. PETG recommended
-// (the snap tabs and clip arm flex); PLA works with 0.2 mm layers, 3 walls.
-// Export each part: set part = "case" or part = "clip", Render (F6), Export STL.
+// Print: use print_plate.scad - it lays the CASE on its front face and the CLIP on its
+// left side (ear flat on the bed). No supports. PETG recommended (the snap tabs and clip
+// arm flex); PLA works with 0.2 mm layers, 3 walls.
 // Preview: part = "assembly" (change tilt to see other angles).
 //
 // >>> MEASURE YOUR MONITOR: set monitor_t to the thickness of the monitor's bottom
@@ -48,22 +48,24 @@ tab_len_z = 8;       // tab width along the side
 catch_d   = 1.0;     // how far the catch reaches over the PCB edge (incl. clearance)
 tab_z     = [14, 29];// tab positions from pocket bottom (avoid BOOT/RST at ~8 mm)
 
-/* [Tilt hinge - GoPro compatible] */
-hinge_r     = 7.5;   // knuckle radius (GoPro: 7.5)
-prong_t     = 3.0;   // prong thickness (GoPro: 3.0)
-prong_gap   = 3.25;  // slot between prongs
+/* [Tilt hinge] */
+hinge_r     = 7.5;   // ear radius around the bolt
+clip_ear_t  = 4.0;   // clip ear thickness (lies flat on the bed when printing)
+case_ear_t  = 6.0;   // case ear thickness (holds the nut pocket)
 hole_d      = 5.3;   // M5 bolt hole
-hinge_clear = 1.5;   // clearance between the knuckles and the other part
+hinge_clear = 1.5;   // clearance between each ear and the other part
 nut_af      = 8.2;   // M5 nut across flats (+ clearance)
 nut_h       = 4.2;   // nut pocket depth
-boss_t      = 5.0;   // nut boss thickness on the clip's outer prong
+teeth       = 24;    // radial teeth: 24 = a click every 15 degrees (0 = smooth friction joint)
+tooth_h     = 0.8;   // tooth height at the rim
+tooth_clear = 0.1;   // extra gap between the meshed tooth faces
 tilt        = 30;    // PREVIEW ONLY: tilt angle shown in the assembly (+ = screen faces up)
 
 /* [Openings] */
 usb_w = 12.5;  usb_h = 7.5;  // USB-C plug overmold opening (bottom wall)
 usbc_z_on_pcb = 1.6;         // receptacle centre above PCB back
 btn_from_usb  = 7.7;         // BOOT/RST side buttons, distance from USB end
-part = "case";               // "case", "clip", "print" (both), "assembly", "section"
+part = "case";               // "case", "clip", "assembly", "section" (print: use print_plate.scad)
 
 $fn = 48;
 
@@ -77,8 +79,9 @@ hinge_y  = hinge_r;                // hinge axis: knuckles flush with the front 
 ax_z     = pl + wall + hinge_r + hinge_clear;      // hinge axis height
 floor_b  = ax_z + hinge_r + hinge_clear;           // underside of the clip floor
 zf       = floor_b + floor_t;                      // top of the clip floor (monitor rests here)
-p_out    = prong_t + prong_gap;                    // clip outer-prong centre offset (X)
-p_case   = (prong_t + prong_gap) / 2;              // case prong centre offset (X)
+ear_x    = -clip_w / 2;                             // clip ear outer face = left side of the clip
+mesh_x   = ear_x + clip_ear_t;                      // clip ear tooth-base face
+case_ear_x = mesh_x + (teeth > 0 ? tooth_h + tooth_clear : 0);   // case ear tooth-base face
 clip_d   = 2*clip_t + monitor_t;   // clip depth (Y)
 
 module rrect(w, h, r) { offset(r) offset(-r) square([w, h], center=true); }
@@ -157,32 +160,54 @@ module knuckle(x0, t, base_z, y0, y1) {
 }
 module bolt_hole() translate([-50, hinge_y, ax_z]) rotate([0, 90, 0]) cylinder(d = hole_d, h = 100);
 
+function serr_pt(x0, dir, r, a, h) = [x0 + dir*h, hinge_y + r*cos(a), ax_z + r*sin(a)];
+// Radial teeth on the plane X = x0, growing in direction dir (+1/-1). Tooth height grows
+// with radius so mating teeth have constant-angle flanks and mesh at every step.
+module serration(x0, dir, phase) {
+  if (teeth > 0) {
+    r_in = hole_d/2 + 0.8;  r_out = hinge_r - 0.4;  half = 180 / teeth;
+    for (i = [0 : teeth - 1]) {
+      a = i * 360 / teeth + phase;
+      hull() for (q = [serr_pt(x0, dir, r_in, a - half, 0), serr_pt(x0, dir, r_in, a + half, 0),
+                       serr_pt(x0, dir, r_out, a - half, 0), serr_pt(x0, dir, r_out, a + half, 0),
+                       serr_pt(x0, dir, r_in, a, tooth_h * r_in / r_out), serr_pt(x0, dir, r_out, a, tooth_h)])
+        translate(q) cube(0.01, center = true);
+    }
+  }
+}
+
 module clip_hinge() {
   difference() {
     union() {
-      for (c = [-p_out, 0, p_out]) knuckle(c - prong_t/2, prong_t, floor_b, hinge_y - hinge_r, hinge_y + hinge_r);
-      knuckle(p_out + prong_t/2 - 0.01, boss_t, floor_b, hinge_y - hinge_r, hinge_y + hinge_r);   // nut boss
+      knuckle(ear_x, clip_ear_t, floor_b, hinge_y - hinge_r, hinge_y + hinge_r);
+      serration(mesh_x, +1, 0);
     }
     bolt_hole();
-    // hex nut pocket in the outer face of the boss
-    translate([p_out + prong_t/2 + boss_t - nut_h, hinge_y, ax_z]) rotate([0, 90, 0])
-      rotate([0, 0, 30]) cylinder(r = nut_af / sqrt(3), h = nut_h + 1, $fn = 6);
   }
 }
 
 module case_hinge() {
   difference() {
-    union() for (c = [-p_case, p_case]) knuckle(c - prong_t/2, prong_t, pl + wall, 0, depth);
+    union() {
+      knuckle(case_ear_x, case_ear_t, pl + wall, 0, depth);
+      serration(case_ear_x, -1, 180 / teeth);   // half a tooth offset so they mesh at 0 deg
+    }
     bolt_hole();
+    // hex nut pocket in the inner face of the case ear
+    // flat side up when printed face-down, so the pocket roof is a short bridge
+    translate([case_ear_x + case_ear_t - nut_h, hinge_y, ax_z]) rotate([0, 90, 0])
+      cylinder(r = nut_af / sqrt(3), h = nut_h + 1, $fn = 6);
   }
 }
 
 module case_part() { union() { shell(); case_hinge(); } }
 module clip_part() { union() { clip(); clip_hinge(); } }
 module tilted() translate([0, hinge_y, ax_z]) rotate([-tilt, 0, 0]) translate([0, -hinge_y, -ax_z]) children();
-module bolt() color([0.55, 0.55, 0.6]) translate([-p_out - prong_t/2 - 3, hinge_y, ax_z]) rotate([0, 90, 0]) {
-  cylinder(d = 4.9, h = 2*p_out + prong_t + boss_t + 3);
-  translate([0, 0, -3]) cylinder(d = 8.5, h = 3);                       // head
+module bolt() color([0.55, 0.55, 0.6]) translate([ear_x, hinge_y, ax_z]) rotate([0, 90, 0]) {
+  cylinder(d = 4.9, h = 12);                                            // M5 x 12
+  translate([0, 0, -3.5]) cylinder(d = 8.5, h = 3.5);                   // head
+  translate([0, 0, case_ear_x + case_ear_t - nut_h - ear_x]) rotate([0, 0, 30])
+    cylinder(r = 8 / sqrt(3), h = 4, $fn = 6);                          // nut
 }
 
 // ---------------- preview-only mock parts ----------------
@@ -247,8 +272,6 @@ if (part == "case") {
   case_part();
 } else if (part == "clip") {
   clip_part();
-} else if (part == "print") {   // both parts, front face down on the bed
-  rotate([90, 0, 0]) { case_part(); translate([45, 0, 0]) clip_part(); }
 } else if (part == "showcase") {
   color([0.93, 0.93, 0.95]) { tilted() case_part(); clip_part(); }
 } else if (part == "assembly") {
@@ -262,6 +285,6 @@ if (part == "case") {
       color([0.93, 0.93, 0.95]) clip_part(); mock_monitor(); bolt();
       tilted() { color([0.93, 0.93, 0.95]) case_part(); mock_board(); }
     }
-    translate([p_case + prong_t/2 - 0.3, -50, -80]) cube([100, 200, 300]);
+    translate([case_ear_x + 2, -50, -80]) cube([100, 200, 300]);
   }
 }
