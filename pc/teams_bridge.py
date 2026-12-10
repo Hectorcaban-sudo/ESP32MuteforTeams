@@ -19,6 +19,7 @@ Usage
   python teams_bridge.py               # auto-detects the ESP32-C6 COM port
   python teams_bridge.py --port COM7   # or pick it yourself
   python teams_bridge.py --no-device   # test Teams detection only, prints state
+  python teams_bridge.py --test-usb    # check the USB link, screen and touch (no Teams needed)
   python teams_bridge.py --dump        # list Teams buttons (to fix matching if Teams changes)
 
 Teams' accessibility tree isn't a published API. If a Teams update renames the
@@ -233,6 +234,7 @@ class Device:
         self.ser: serial.Serial | None = None
         self.rx: queue.Queue[str] = queue.Queue()
         self._reader: threading.Thread | None = None
+        self.last_error = ""
 
     @staticmethod
     def find_port() -> str | None:
@@ -258,7 +260,8 @@ class Device:
             s.dtr = False
             s.rts = False
             s.open()
-        except serial.SerialException:
+        except serial.SerialException as e:
+            self.last_error = str(e)
             return False
         self.ser = s
         self._reader = threading.Thread(target=self._read_loop, args=(s,), daemon=True)
@@ -270,7 +273,8 @@ class Device:
         buf = b""
         while s.is_open:
             try:
-                chunk = s.read(64)
+                # Return as soon as anything arrives (read(64) would wait for 64 bytes or the timeout).
+                chunk = s.read(s.in_waiting or 1)
             except (serial.SerialException, OSError, TypeError):
                 break
             if not chunk:
@@ -299,6 +303,122 @@ class Device:
                 pass
             log("Device disconnected")
         self.ser = None
+
+
+# ---------------------------------------------------------------------------
+# USB connection test
+# ---------------------------------------------------------------------------
+def test_usb(port: str | None, tap_timeout: float) -> bool:
+    """Checks the USB link step by step. Doesn't touch Teams. Returns True if all passed."""
+    results: list[tuple[str, bool, str]] = []
+
+    def report(name: str, ok: bool, detail: str = "") -> None:
+        results.append((name, ok, detail))
+        print(f"  [{'PASS' if ok else 'FAIL'}] {name}" + (f" - {detail}" if detail else ""), flush=True)
+
+    def wait_for(dev: Device, pred, timeout: float) -> str | None:
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            try:
+                msg = dev.rx.get(timeout=max(0.01, end - time.monotonic()))
+            except queue.Empty:
+                return None
+            if msg == "__DISCONNECTED__":
+                return msg
+            if pred(msg):
+                return msg
+        return None
+
+    print("\nUSB connection test\n")
+
+    # 1. Find the port
+    ports = list(serial.tools.list_ports.comports())
+    print("  COM ports on this PC:")
+    for p in ports or []:
+        tag = "  <-- ESP32 (Espressif)" if p.vid == VID_ESPRESSIF else ""
+        vidpid = f"{p.vid:04X}:{p.pid:04X}" if p.vid is not None else "----:----"
+        print(f"    {p.device:8} {vidpid}  {p.description}{tag}")
+    if not ports:
+        print("    (none)")
+    target = port or Device.find_port()
+    if not target:
+        report("Find device", False,
+               "no Espressif USB device found. Check the cable (some are charge-only), "
+               "try another USB port, and make sure the firmware was flashed with "
+               "'USB CDC On Boot: Enabled'.")
+        return False
+    report("Find device", True, target)
+
+    # 2. Open it
+    dev = Device(target)
+    if not dev.try_connect():
+        report("Open port", False,
+               f"{dev.last_error or 'could not open'}. Another program probably has it open: "
+               "close the Arduino Serial Monitor and any other copy of teams_bridge.py.")
+        return False
+    report("Open port", True)
+
+    try:
+        # 3. Handshake: is our firmware on the other end?
+        time.sleep(0.2)
+        while not dev.rx.empty():  # drop boot chatter
+            dev.rx.get_nowait()
+        dev.send("HELLO?")
+        msg = wait_for(dev, lambda m: m.startswith("HELLO "), 2.0)
+        if msg and msg != "__DISCONNECTED__":
+            report("Firmware handshake", True, msg[6:])
+        else:
+            report("Firmware handshake", False,
+                   "no reply. The port opened but the TeamsMuteButton firmware didn't answer. "
+                   "Re-flash it, with 'USB CDC On Boot: Enabled'.")
+            return False
+
+        # 4. Round-trip time
+        times = []
+        for _ in range(10):
+            t0 = time.perf_counter()
+            dev.send("PING")
+            if wait_for(dev, lambda m: m == "PONG", 1.0) == "PONG":
+                times.append((time.perf_counter() - t0) * 1000)
+        lost = 10 - len(times)
+        if times:
+            detail = f"avg {sum(times)/len(times):.1f} ms, max {max(times):.1f} ms, {lost}/10 lost"
+        else:
+            detail = "no replies"
+        report("Ping x10", lost == 0, detail)
+
+        # 5. Screen: step through every state (resent each second, like the real heartbeat)
+        print("\n  Watch the screen. It should show each of these in turn:")
+        for state, looks in [("UNMUTED", "green, LIVE"), ("MUTED", "red, MUTED"),
+                             ("NOCALL", "grey, No call"), ("NOTEAMS", "grey, Teams not running")]:
+            print(f"    {state:8} -> {looks}", flush=True)
+            for _ in range(2):
+                dev.send(f"STATE {state}")
+                time.sleep(1.0)
+        report("Sent screen states", dev.connected(), "check that the screen followed along")
+
+        # 6. Touch: tap must arrive as TOGGLE
+        print(f"\n  Tap the screen now (waiting up to {tap_timeout:.0f} s)...", flush=True)
+        end = time.monotonic() + tap_timeout
+        got = None
+        while time.monotonic() < end and got is None:
+            dev.send("STATE UNMUTED")  # the device only accepts taps during a call
+            got = wait_for(dev, lambda m: m == "TOGGLE", 1.0)
+        if got == "TOGGLE":
+            dev.send("STATE MUTED")  # confirm, so the device clears its "pending" ring
+            report("Touch -> TOGGLE", True, "screen should now be red")
+            time.sleep(1.5)
+        else:
+            report("Touch -> TOGGLE", False,
+                   "no tap received. If the screen showed the white ring the tap was seen but "
+                   "didn't reach the PC; if not, the touch panel isn't responding.")
+    finally:
+        dev.close()
+
+    passed = all(ok for _, ok, _ in results)
+    print("\n  " + ("All USB checks passed." if passed else "Some checks failed - see above."))
+    print("  (The screen returns to 'Waiting for PC app' about 4 s after this test ends.)\n")
+    return passed
 
 
 # ---------------------------------------------------------------------------
@@ -360,7 +480,14 @@ def main() -> None:
     ap.add_argument("--port", help="COM port of the device (default: auto-detect Espressif USB)")
     ap.add_argument("--no-device", action="store_true", help="run without the device, just print Teams state")
     ap.add_argument("--dump", action="store_true", help="list buttons in Teams windows and exit")
+    ap.add_argument("--test-usb", action="store_true",
+                    help="test the USB link to the device (handshake, ping, screen, touch) and exit")
+    ap.add_argument("--tap-timeout", type=float, default=20,
+                    help="seconds to wait for a tap during --test-usb (default 20)")
     args = ap.parse_args()
+
+    if args.test_usb:  # pure USB test, works on any OS
+        sys.exit(0 if test_usb(args.port, args.tap_timeout) else 1)
 
     if sys.platform != "win32":
         sys.exit("This script runs on Windows (it uses Windows UI Automation).")

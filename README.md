@@ -47,6 +47,22 @@ The bridge finds the board automatically by its Espressif USB ID. If it doesn't,
 
 Join a Teams call. The device turns green or red. Tap it to toggle.
 
+**Test the USB connection** (Teams isn't needed). Close the bridge and the Arduino Serial Monitor first, because only one program can use the COM port at a time:
+
+```bat
+python teams_bridge.py --test-usb
+```
+
+It runs these checks and marks each one PASS or FAIL, with a hint on what to fix:
+1. **Find device:** lists the COM ports and picks out the ESP32.
+2. **Open port:** fails if another program is using it.
+3. **Firmware handshake:** checks that the TeamsMuteButton firmware answers and reports its version.
+4. **Ping x10:** measures the round-trip time.
+5. **Screen:** steps the device through green, red and both grey screens while you watch.
+6. **Touch:** asks you to tap the screen and checks that the tap reaches the PC.
+
+The exit code is 0 if everything passed. Use `--tap-timeout 60` to get longer to tap.
+
 **Start automatically at login:**
 1. Press Win+R, type `shell:startup`, and press Enter.
 2. In the folder that opens, create a shortcut to `pc\start_hidden.vbs`.
