@@ -91,6 +91,10 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 
 Press Win+R, type `shell:startup`, and create a shortcut to `pc\csharp\start_hidden.vbs`. That starts `TeamsMuteBridge.exe` in the background. The publish folder is not committed; build it on the PC that will run it.
 
+## Case
+
+`case/` has a printable case that clips onto the bottom edge of your monitor, with the back left open for the header pins. See [case/README.md](case/README.md) for the two measurements to take before printing.
+
 ## 3. If the state is wrong or never shows
 
 Teams' accessibility layout is not an official API, so a Teams update, or Teams in a language other than English, can change the button's label.
