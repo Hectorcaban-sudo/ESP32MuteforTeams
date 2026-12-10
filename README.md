@@ -1,0 +1,78 @@
+# Teams Mute Button — Waveshare ESP32-C6-Touch-LCD-1.47
+
+A touch screen mic button for Microsoft Teams on Windows, connected over USB.
+
+- **Tap the screen** to mute or unmute your mic in the current Teams call.
+- **The screen follows Teams.** If you mute with the mouse, with Ctrl+Shift+M, or from the taskbar, the device updates within about a quarter second.
+- Green **LIVE** = mic on · Red **MUTED** = mic off · Grey = no call, Teams closed, or PC app not running (the backlight dims).
+
+```
+[ESP32-C6 touch screen] ──USB-C (serial)──> teams_bridge.py ──Windows UI Automation──> Teams mic button
+```
+
+### Why a PC script is needed
+- The ESP32-C6's USB port works only as a serial (COM) port. It can't act as a USB keyboard or headset, so a small program on the PC has to talk to Teams for it.
+- Microsoft **retired Teams' local "third-party app API" on 30 June 2026**, the API that Stream Deck plugins and most DIY mute buttons used.
+- So the bridge uses Windows UI Automation instead, the same accessibility interface screen readers use. It reads the label on the Teams mic button ("Mute mic" or "Unmute mic") and presses that button.
+- Teams doesn't need to be in front, and no keystrokes are sent.
+
+---
+
+## 1. Flash the device (Arduino IDE)
+
+1. Install **Arduino IDE 2.x**.
+2. Go to **Boards Manager** and install **esp32 by Espressif Systems** (3.x).
+3. Go to **Library Manager** and install **GFX Library for Arduino** by Moon On Our Nation. (Waveshare's examples use v1.5.9. If a newer version won't compile, install 1.5.9.)
+4. Open `firmware/TeamsMuteButton/TeamsMuteButton.ino`.
+5. In the **Tools** menu, set:
+   - Board: **ESP32C6 Dev Module**
+   - **USB CDC On Boot: Enabled** ← required
+   - Flash Size: **8MB**
+   - Port: the COM port that appears when you plug in the board
+6. Click **Upload**. If the upload won't start, hold **BOOT**, tap **RESET**, release **BOOT**, then upload again.
+
+When it boots, the screen shows a grey mic and the text **"Waiting for PC app"**.
+
+## 2. Run the bridge on Windows
+
+You need Python 3.10 or newer from python.org (tick "Add to PATH" during install).
+
+```bat
+cd pc
+pip install -r requirements.txt
+python teams_bridge.py
+```
+
+The bridge finds the board automatically by its Espressif USB ID. If it doesn't, run `python teams_bridge.py --port COM7` with your port number.
+
+Join a Teams call. The device turns green or red. Tap it to toggle.
+
+**Start automatically at login:**
+1. Press Win+R, type `shell:startup`, and press Enter.
+2. In the folder that opens, create a shortcut to `pc\start_hidden.vbs`.
+
+The bridge then runs in the background with no window.
+
+## 3. If the state is wrong or never shows
+
+Teams' accessibility layout is not an official API, so a Teams update, or Teams in a language other than English, can change the button's label.
+
+1. During a call, run `python teams_bridge.py --dump`.
+2. It lists every button in the Teams windows and marks the one it thinks is the mic with `<-- MIC`.
+3. Edit the matching rules at the top of `teams_bridge.py`:
+   - `MIC_AUTOMATION_IDS` / `MIC_NAME_RE`: how the mic button is found
+   - `MUTED_NAME_RE`: which label means "currently muted" (in German, for example, `^stummschaltung aufheben`)
+   - `TOGGLE_ON_MEANS_MUTED`: flip this if the device shows the opposite of Teams
+
+`python teams_bridge.py --no-device` tests the Teams detection without the board. It prints each state change.
+
+## Notes
+- Taps are ignored when there's no active call. While a tap is waiting for Teams to confirm, the button shows a white ring.
+- If the PC stops sending updates for 4 seconds (bridge closed, PC asleep), the device goes back to "Waiting for PC app".
+- Display pins and the JD9853 init sequence come from Waveshare's official examples (Apache-2.0).
+
+### Serial protocol (newline-terminated)
+| Direction | Message |
+|---|---|
+| PC → device | `STATE MUTED` · `STATE UNMUTED` · `STATE NOCALL` · `STATE NOTEAMS` (sent when the state changes, and every 1 s) |
+| device → PC | `TOGGLE` (screen tapped) · `HELLO TeamsMuteButton 1.0` (on boot) |
