@@ -1,12 +1,18 @@
 // Monitor-clip case for Waveshare ESP32-C6-Touch-LCD-1.47 (Teams mute button)
 //
-// One printed part. The board snaps in from the back (display facing out) and the
-// back stays OPEN so the header pins, TF slot and BOOT/RST stay reachable.
-// A U-clip on top hooks over the bottom edge of the monitor; the case hangs below it.
-// The board is mounted USB-DOWN so the cable drops to the desk (firmware: MOUNTED_USB_DOWN 1).
+// Two printed parts joined by a tilt hinge:
+//   CLIP - hooks over the bottom edge of the monitor, 3-prong hinge underneath
+//   CASE - holds the board, 2-prong hinge on top
+// The hinge is GoPro-style (M5 thumbscrew or M5 x 25 bolt + nut, tighten to hold the angle),
+// so the case also fits standard GoPro mounts and swivel adapters.
+// The board snaps in from the back (display facing out) and the back stays OPEN so the
+// header pins, TF slot and BOOT/RST stay reachable. The board is mounted USB-DOWN so the
+// cable drops to the desk (firmware: SCREEN_FLIP 1 if the picture is upside down).
 //
-// Print: lying on its FRONT face (the screen side), no supports. PETG recommended
+// Print: both parts lying on their FRONT face, no supports. PETG recommended
 // (the snap tabs and clip arm flex); PLA works with 0.2 mm layers, 3 walls.
+// Export each part: set part = "case" or part = "clip", Render (F6), Export STL.
+// Preview: part = "assembly" (change tilt to see other angles).
 //
 // >>> MEASURE YOUR MONITOR: set monitor_t to the thickness of the monitor's bottom
 // edge, front-to-back, about 10 mm up from the bottom. Then print a test.
@@ -42,11 +48,22 @@ tab_len_z = 8;       // tab width along the side
 catch_d   = 1.0;     // how far the catch reaches over the PCB edge (incl. clearance)
 tab_z     = [14, 29];// tab positions from pocket bottom (avoid BOOT/RST at ~8 mm)
 
+/* [Tilt hinge - GoPro compatible] */
+hinge_r     = 7.5;   // knuckle radius (GoPro: 7.5)
+prong_t     = 3.0;   // prong thickness (GoPro: 3.0)
+prong_gap   = 3.25;  // slot between prongs
+hole_d      = 5.3;   // M5 bolt hole
+hinge_clear = 1.5;   // clearance between the knuckles and the other part
+nut_af      = 8.2;   // M5 nut across flats (+ clearance)
+nut_h       = 4.2;   // nut pocket depth
+boss_t      = 5.0;   // nut boss thickness on the clip's outer prong
+tilt        = 30;    // PREVIEW ONLY: tilt angle shown in the assembly (+ = screen faces up)
+
 /* [Openings] */
 usb_w = 12.5;  usb_h = 7.5;  // USB-C plug overmold opening (bottom wall)
 usbc_z_on_pcb = 1.6;         // receptacle centre above PCB back
 btn_from_usb  = 7.7;         // BOOT/RST side buttons, distance from USB end
-part = "case";               // "case" for printing, "assembly" for the preview
+part = "case";               // "case", "clip", "print" (both), "assembly", "section"
 
 $fn = 48;
 
@@ -56,7 +73,12 @@ pl = board_l + 2*clr;
 ow = pw + 2*wall;
 pcb_back = lip_t + stack;          // Y of the PCB back face
 depth    = pcb_back + back_depth;  // total shell depth
-zf       = pl + wall + 1;          // top of the clip floor (monitor rests here)
+hinge_y  = hinge_r;                // hinge axis: knuckles flush with the front face
+ax_z     = pl + wall + hinge_r + hinge_clear;      // hinge axis height
+floor_b  = ax_z + hinge_r + hinge_clear;           // underside of the clip floor
+zf       = floor_b + floor_t;                      // top of the clip floor (monitor rests here)
+p_out    = prong_t + prong_gap;                    // clip outer-prong centre offset (X)
+p_case   = (prong_t + prong_gap) / 2;              // case prong centre offset (X)
 clip_d   = 2*clip_t + monitor_t;   // clip depth (Y)
 
 module rrect(w, h, r) { offset(r) offset(-r) square([w, h], center=true); }
@@ -103,7 +125,7 @@ module shell() {
 
 module clip() {
   // floor under the monitor's bottom edge
-  translate([-clip_w/2, 0, pl]) cube([clip_w, clip_d, zf - pl]);
+  translate([-clip_w/2, 0, floor_b]) cube([clip_w, clip_d, floor_t]);
   // front lip (in front of the bezel)
   hull() {
     translate([-clip_w/2, 0, zf - 0.01]) cube([clip_w, clip_t, front_lip_h - 0.8]);
@@ -126,7 +148,42 @@ module clip() {
   }
 }
 
-module case_part() { union() { shell(); clip(); } }
+// one knuckle: a plate (thickness t along X, starting at x0) from a base slab to the axis ring
+module knuckle(x0, t, base_z, y0, y1) {
+  hull() {
+    translate([x0, y0, base_z - 0.01]) cube([t, y1 - y0, 0.02]);
+    translate([x0, hinge_y, ax_z]) rotate([0, 90, 0]) cylinder(r = hinge_r, h = t);
+  }
+}
+module bolt_hole() translate([-50, hinge_y, ax_z]) rotate([0, 90, 0]) cylinder(d = hole_d, h = 100);
+
+module clip_hinge() {
+  difference() {
+    union() {
+      for (c = [-p_out, 0, p_out]) knuckle(c - prong_t/2, prong_t, floor_b, hinge_y - hinge_r, hinge_y + hinge_r);
+      knuckle(p_out + prong_t/2 - 0.01, boss_t, floor_b, hinge_y - hinge_r, hinge_y + hinge_r);   // nut boss
+    }
+    bolt_hole();
+    // hex nut pocket in the outer face of the boss
+    translate([p_out + prong_t/2 + boss_t - nut_h, hinge_y, ax_z]) rotate([0, 90, 0])
+      rotate([0, 0, 30]) cylinder(r = nut_af / sqrt(3), h = nut_h + 1, $fn = 6);
+  }
+}
+
+module case_hinge() {
+  difference() {
+    union() for (c = [-p_case, p_case]) knuckle(c - prong_t/2, prong_t, pl + wall, 0, depth);
+    bolt_hole();
+  }
+}
+
+module case_part() { union() { shell(); case_hinge(); } }
+module clip_part() { union() { clip(); clip_hinge(); } }
+module tilted() translate([0, hinge_y, ax_z]) rotate([-tilt, 0, 0]) translate([0, -hinge_y, -ax_z]) children();
+module bolt() color([0.55, 0.55, 0.6]) translate([-p_out - prong_t/2 - 3, hinge_y, ax_z]) rotate([0, 90, 0]) {
+  cylinder(d = 4.9, h = 2*p_out + prong_t + boss_t + 3);
+  translate([0, 0, -3]) cylinder(d = 8.5, h = 3);                       // head
+}
 
 // ---------------- preview-only mock parts ----------------
 module mock_board() {
@@ -188,16 +245,23 @@ module mock_cable() {
 
 if (part == "case") {
   case_part();
+} else if (part == "clip") {
+  clip_part();
+} else if (part == "print") {   // both parts, front face down on the bed
+  rotate([90, 0, 0]) { case_part(); translate([45, 0, 0]) clip_part(); }
 } else if (part == "showcase") {
-  color([0.93, 0.93, 0.95]) case_part();
+  color([0.93, 0.93, 0.95]) { tilted() case_part(); clip_part(); }
 } else if (part == "assembly") {
-  color([0.93, 0.93, 0.95]) case_part();
-  mock_board();
+  color([0.93, 0.93, 0.95]) clip_part();
+  bolt();
   mock_monitor();
-  mock_cable();
+  tilted() { color([0.93, 0.93, 0.95]) case_part(); mock_board(); mock_cable(); }
 } else if (part == "section") {
   intersection() {
-    union() { color([0.93, 0.93, 0.95]) case_part(); mock_board(); mock_monitor(); }
-    translate([4, -50, -50]) cube([100, 200, 200]);
+    union() {
+      color([0.93, 0.93, 0.95]) clip_part(); mock_monitor(); bolt();
+      tilted() { color([0.93, 0.93, 0.95]) case_part(); mock_board(); }
+    }
+    translate([p_case + prong_t/2 - 0.3, -50, -80]) cube([100, 200, 300]);
   }
 }

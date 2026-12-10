@@ -93,7 +93,7 @@ Press Win+R, type `shell:startup`, and create a shortcut to `pc\csharp\start_hid
 
 ## Case
 
-`case/` has a printable case that clips onto the bottom edge of your monitor, with the back left open for the header pins. See [case/README.md](case/README.md) for the two measurements to take before printing.
+`case/` has a printable mount that clips onto the bottom edge of your monitor. It has a tilt hinge (one M5 screw, GoPro-compatible), and the back is left open for the header pins. See [case/README.md](case/README.md) for the two measurements to take before printing.
 
 ## 3. If the state is wrong or never shows
 
