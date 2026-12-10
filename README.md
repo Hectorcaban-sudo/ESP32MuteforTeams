@@ -7,7 +7,7 @@ A touch screen mic button for Microsoft Teams on Windows, connected over USB.
 - Green **LIVE** = mic on · Red **MUTED** = mic off · Grey = no call, Teams closed, or PC app not running (the backlight dims).
 
 ```
-[ESP32-C6 touch screen] ──USB-C (serial)──> teams_bridge.py ──Windows UI Automation──> Teams mic button
+[ESP32-C6 touch screen] ──USB-C (serial)──> bridge (Python or C#) ──Windows UI Automation──> Teams mic button
 ```
 
 ### Why a PC script is needed
@@ -53,18 +53,40 @@ Join a Teams call. The device turns green or red. Tap it to toggle.
 
 The bridge then runs in the background with no window.
 
+## 2b. Or run the C# bridge (no Python)
+
+`pc/csharp` does the same job as `teams_bridge.py`. Same serial protocol, so the firmware does not change. Do not run both at once — they would fight over the COM port.
+
+Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), then:
+
+```bat
+cd pc\csharp
+dotnet run
+```
+
+`dotnet run -- --port COM7`, `dotnet run -- --no-device`, and `dotnet run -- --dump` match the Python flags. The matching rules are the constants at the top of `TeamsMic.cs`. You can also open `TeamsMuteBridge.sln` in Visual Studio.
+
+**One exe, no console at login:**
+
+```bat
+cd pc\csharp
+dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true
+```
+
+Press Win+R, type `shell:startup`, and create a shortcut to `pc\csharp\start_hidden.vbs`. That starts `TeamsMuteBridge.exe` in the background. The publish folder is not committed; build it on the PC that will run it.
+
 ## 3. If the state is wrong or never shows
 
 Teams' accessibility layout is not an official API, so a Teams update, or Teams in a language other than English, can change the button's label.
 
-1. During a call, run `python teams_bridge.py --dump`.
+1. During a call, run `python teams_bridge.py --dump` (or `dotnet run -- --dump` from `pc\csharp`).
 2. It lists every button in the Teams windows and marks the one it thinks is the mic with `<-- MIC`.
-3. Edit the matching rules at the top of `teams_bridge.py`:
-   - `MIC_AUTOMATION_IDS` / `MIC_NAME_RE`: how the mic button is found
-   - `MUTED_NAME_RE`: which label means "currently muted" (in German, for example, `^stummschaltung aufheben`)
-   - `TOGGLE_ON_MEANS_MUTED`: flip this if the device shows the opposite of Teams
+3. Edit the matching rules at the top of `teams_bridge.py`, or the constants at the top of `pc/csharp/TeamsMic.cs`:
+   - `MIC_AUTOMATION_IDS` / `MIC_NAME_RE` (C#: `MicAutomationIds` / `MicNameRe`): how the mic button is found
+   - `MUTED_NAME_RE` (C#: `MutedNameRe`): which label means "currently muted" (in German, for example, `^stummschaltung aufheben`)
+   - `TOGGLE_ON_MEANS_MUTED` (C#: `ToggleOnMeansMuted`): flip this if the device shows the opposite of Teams
 
-`python teams_bridge.py --no-device` tests the Teams detection without the board. It prints each state change.
+`python teams_bridge.py --no-device` (or `dotnet run -- --no-device`) tests the Teams detection without the board. It prints each state change.
 
 ## Notes
 - Taps are ignored when there's no active call. While a tap is waiting for Teams to confirm, the button shows a white ring.

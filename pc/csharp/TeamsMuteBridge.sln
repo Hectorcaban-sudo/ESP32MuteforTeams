@@ -1,0 +1,16 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TeamsMuteBridge", "TeamsMuteBridge.csproj", "{8F4E2A1C-6B37-4D95-9C10-2A7E5B84D6F1}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8F4E2A1C-6B37-4D95-9C10-2A7E5B84D6F1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F4E2A1C-6B37-4D95-9C10-2A7E5B84D6F1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F4E2A1C-6B37-4D95-9C10-2A7E5B84D6F1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F4E2A1C-6B37-4D95-9C10-2A7E5B84D6F1}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
