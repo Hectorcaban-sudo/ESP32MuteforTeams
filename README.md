@@ -47,6 +47,25 @@ The bridge finds the board automatically by its Espressif USB ID. If it doesn't,
 
 Join a Teams call. The device turns green or red. Tap it to toggle.
 
+### Two modes: Teams mute vs Windows mic mute
+
+By default the button mutes you **inside Teams**. You can instead have it mute the **Windows microphone itself** — the same master mute as the Settings → Sound screen:
+
+```bat
+python teams_bridge.py --mode os
+```
+
+| | `--mode teams` (default) | `--mode os` |
+|---|---|---|
+| What it mutes | Your mic in Teams only | The Windows default microphone, for every app |
+| Works with Zoom, Meet, Discord | No | Yes |
+| Teams' own mic icon stays correct | Yes | No — others may not see you as muted in Teams |
+| Depends on Teams' UI (can break on a Teams update) | Yes | No |
+| Reflects muting from the Sound panel / a mic key | — | Yes |
+| Extra install | `uiautomation`, `psutil` | `pycaw` |
+
+In OS mode the screen is only ever green (live) or red (muted); there's no "no call" state, because the microphone always exists. Pick OS mode if you want one hard mute button for every app; pick Teams mode if it matters that everyone on the call sees your Teams mic indicator match.
+
 **Test the USB connection** (Teams isn't needed). Close the bridge and the Arduino Serial Monitor first, because only one program can use the COM port at a time:
 
 ```bat

@@ -1,3 +1,10 @@
+# Every mode needs pyserial (it talks to the device).
 pyserial>=3.5
+
+# Teams mode (--mode teams, the default): read/press the Teams mic button.
 psutil>=5.9
 uiautomation>=2.0.18
+
+# OS mode (--mode os): mute the Windows microphone itself via Core Audio.
+# Only needed if you use --mode os; harmless to install either way.
+pycaw>=20230407
