@@ -39,9 +39,10 @@
 #define AXS5106L_ADDR 0x63
 
 // ---------------- Tunables ----------------
-// The monitor-clip case (case/) holds the board with the USB-C port at the BOTTOM.
-// If your screen shows upside down in the case, set this to 1.
-#define SCREEN_FLIP 0
+// The monitor-clip case (case/) mounts the board USB-UP so the cable hides behind the
+// monitor, which means the board sits inverted — so the display is flipped by default.
+// Set this to 0 if you mount the board USB-down, or if the picture shows upside down.
+#define SCREEN_FLIP 1
 
 static const uint8_t  BL_ACTIVE     = 255;   // backlight while in a call
 static const uint8_t  BL_IDLE       = 60;    // backlight when no call / no PC

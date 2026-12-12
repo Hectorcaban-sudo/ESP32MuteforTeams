@@ -63,13 +63,13 @@ You need **one M5 × 12 mm bolt and one M5 nut**. A washer under the bolt head h
   - The case swings clear of the clip at every 30° step from −90° to +90°.
   - The teeth fit together at 0°, 15°, 30° and 45°, and collide halfway between steps. That collision is what makes the click.
 - **Back is open.** The header pins, the TF card slot, and the board's BOOT/RST buttons stay reachable. Jumper wires can push straight onto the headers.
-- **USB-C points down,** so the cable drops to the desk.
+- **Hidden cable.** The board mounts USB-up, so the cable exits the top, passes through a slot in the clip floor, and runs up a channel behind the monitor — out of sight from the front. Snap-in nibs hold it in the channel; the cable needs a little slack where it leaves the case.
 - **The board snaps in from behind.** Four flexible tabs catch the edges of the circuit board. To remove it, pry the tabs outward.
 - **Size:** at 0° the device hangs about 70 mm below the monitor's bottom edge. Tilting it forward makes it hang less low.
 
 ## Firmware
 
-The board sits upside down compared with how it ships. If the screen is upside down in the case, set `#define SCREEN_FLIP 1` near the top of `TeamsMuteButton.ino` and upload again.
+Because the board mounts USB-up (so the cable can hide behind the monitor), it sits inverted, and `TeamsMuteButton.ino` now defaults to `#define SCREEN_FLIP 1` to match. If you mount the board USB-down instead, or the picture shows upside down, set it to 0 and upload again.
 
 ## Accuracy
 

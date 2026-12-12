@@ -41,6 +41,13 @@ lip_overlap = 0.8;   // how far the rim overlaps the board edge
 back_depth  = 4.5;   // side walls continue this far behind the PCB (protects parts)
 clip_t      = 2.6;   // thickness of the clip lips / arm
 floor_t     = 3.0;   // thickness of the clip floor that sits under the monitor
+cable_d     = 4.5;   // cable channel width (fits a ~4 mm USB-C cable)
+
+/* [Look] */
+corner_r       = 8.0;  // outer corner radius - bigger = softer, more modern silhouette
+front_bevel    = 1.7;  // how far the flat front face is inset from the body's widest edge
+bevel_depth    = 2.2;  // depth (front-to-back) of the chamfer up to the full body width
+screen_chamfer = 0.7;  // chamfer around the screen opening so the glass looks inset
 
 /* [Snap tabs] */
 tab_t     = 1.0;     // flexing thickness
@@ -88,22 +95,41 @@ module rrect(w, h, r) { offset(r) offset(-r) square([w, h], center=true); }
 // extrude a 2-D shape drawn in (X, Z) between Y = y0 and Y = y1
 module xz(y0, y1) translate([0, y1, 0]) rotate([90, 0, 0]) linear_extrude(y1 - y0) children();
 
+// Outer body: a flat front face inset by front_bevel, chamfered back to the full
+// width over bevel_depth, then straight to the back. Prints front-face-down; the
+// chamfer's underside is ~40 deg from vertical, so it needs no supports.
+module body_solid() {
+  hull() {
+    xz(0, 0.01) translate([0, pl/2])
+      rrect(ow - 2*front_bevel, pl + 2*wall - 2*front_bevel, corner_r - front_bevel);
+    xz(bevel_depth, depth) translate([0, pl/2]) rrect(ow, pl + 2*wall, corner_r);
+  }
+}
+
 module shell() {
   difference() {
-    // body
-    xz(0, depth) translate([0, pl/2]) rrect(ow, pl + 2*wall, board_r + clr + wall);
+    body_solid();
     // board pocket (open at back)
     xz(lip_t, depth + 1) translate([0, pl/2]) rrect(pw, pl, board_r + clr);
-    // screen window
-    xz(-1, lip_t + 0.1) translate([0, pl/2])
-      rrect(board_w - 2*lip_overlap, board_l - 2*lip_overlap, board_r - lip_overlap);
-    // USB-C opening in the bottom wall (open to the back so the plug slides in)
-    translate([-usb_w/2, pcb_back + usbc_z_on_pcb - usb_h/2, -wall - 1])
-      cube([usb_w, depth, wall + 2]);
-    // BOOT / RST pin-holes in both side walls
-    for (s = [-1, 1])
-      translate([s*(pw/2 + wall/2), pcb_back + 1.2, clr + btn_from_usb])
-        cube([wall + 2, 2.4, 3.2], center=true);
+    // screen window, chamfered at the front face so the glass sits recessed
+    hull() {
+      xz(-1, 0.01) translate([0, pl/2])
+        rrect(board_w - 2*lip_overlap + 2*screen_chamfer,
+              board_l - 2*lip_overlap + 2*screen_chamfer, board_r - lip_overlap + screen_chamfer);
+      xz(lip_t - 0.01, lip_t + 0.1) translate([0, pl/2])
+        rrect(board_w - 2*lip_overlap, board_l - 2*lip_overlap, board_r - lip_overlap);
+    }
+    // Board mounted USB-UP (flipped 180 deg in-plane) so the cable exits at the TOP and
+    // runs up behind the monitor, hidden. Set firmware SCREEN_FLIP 1 to match.
+    // USB-C opening in the TOP wall, at centre — clears the left-offset hinge.
+    translate([0, 0, pl]) rotate([0, 180, 0])
+      translate([-usb_w/2, pcb_back + usbc_z_on_pcb - usb_h/2, -wall - 1])
+        cube([usb_w, depth, wall + 2]);
+    // BOOT / RST pin-holes (follow the flipped board — now near the top)
+    translate([0, 0, pl]) rotate([0, 180, 0])
+      for (s = [-1, 1])
+        translate([s*(pw/2 + wall/2), pcb_back + 1.2, clr + btn_from_usb])
+          cube([wall + 2, 2.4, 3.2], center=true);
     // snap tab slits + thinning
     for (s = [-1, 1], z = tab_z) {
       x_in = s*pw/2;
@@ -127,15 +153,25 @@ module shell() {
 }
 
 module clip() {
-  // floor under the monitor's bottom edge
-  translate([-clip_w/2, 0, floor_b]) cube([clip_w, clip_d, floor_t]);
+  yb = clip_t + monitor_t;
+  // floor under the monitor's bottom edge, with a cable slot at the back so the
+  // cable can pass up from the case to behind the monitor
+  difference() {
+    translate([-clip_w/2, 0, floor_b]) cube([clip_w, clip_d, floor_t]);
+    translate([-cable_d/2 - 0.75, yb - 1, floor_b - 1])
+      cube([cable_d + 1.5, clip_d - (yb - 1) + 1, floor_t + 2]);
+  }
+  // cable channel up the back of the back arm (behind the monitor), with snap nibs
+  translate([0, yb + clip_t, zf]) {
+    for (sx = [-1, 1]) translate([sx*cable_d/2, -0.01, 0]) cube([1.2, 2.6, back_arm_h]);
+    for (z = [6, back_arm_h - 6]) translate([-cable_d/2 - 0.3, 2.0, z]) cube([cable_d + 0.6, 0.8, 2.5]);
+  }
   // front lip (in front of the bezel)
   hull() {
     translate([-clip_w/2, 0, zf - 0.01]) cube([clip_w, clip_t, front_lip_h - 0.8]);
     translate([-clip_w/2, 0, zf]) cube([clip_w, clip_t - 0.8, front_lip_h]);   // chamfered top
   }
   // back arm (behind the monitor) with grip bump and lead-in
-  yb = clip_t + monitor_t;
   translate([-clip_w/2, yb, zf - 0.01]) cube([clip_w, clip_t, back_arm_h]);
   translate([-clip_w/2, yb, zf + back_arm_h - 6]) rotate([0, 90, 0])
     cylinder(r = grip, h = clip_w, $fn = 24);
@@ -211,29 +247,31 @@ module bolt() color([0.55, 0.55, 0.6]) translate([ear_x, hinge_y, ax_z]) rotate(
 }
 
 // ---------------- preview-only mock parts ----------------
-module mock_board() {
-  // glass + LCD
+// flip = true models the board mounted USB-up: the components move to the top while
+// the screen (corrected by firmware SCREEN_FLIP) stays upright.
+module mock_board(flip = false) {
+  // glass + LCD (symmetric)
   color([0.05, 0.05, 0.06]) xz(lip_t, pcb_back - 1.6) translate([0, pl/2])
     rrect(board_w, board_l, board_r);
-  // lit screen (LIVE state), drawn from the firmware's coordinates (0.103 mm per pixel)
+  // lit screen (LIVE state) — always upright
   translate([0, lip_t - 0.03, pl/2]) rotate([90, 0, 0]) {
     color([0.09, 0.64, 0.29]) linear_extrude(0.05) ui_live(0);
     color("white") translate([0, 0, 0.02]) linear_extrude(0.05) ui_live(1);
   }
-  // PCB
+  // PCB (symmetric)
   color([0.12, 0.12, 0.13]) xz(pcb_back - 1.6, pcb_back) translate([0, pl/2])
     rrect(board_w, board_l, board_r);
-  // USB-C receptacle (bottom, on the back)
-  color("silver") translate([-4.45, pcb_back, clr - 0.3]) cube([8.9, 3.2, 7.3]);
-  // TF slot
-  color("silver") translate([-6.5, pcb_back, clr + 8.5]) cube([13, 1.8, 6]);
-  // headers (pins pointing back)
-  for (s = [-1, 1]) {
-    x = s * 8.89;
-    color([0.08, 0.08, 0.08]) translate([x - 1.27, pcb_back, clr + 12.3 - 1.27])
-      cube([2.54, 2.5, 10*2.54 + 2.54]);
-    for (i = [0:10]) color("gold")
-      translate([x - 0.32, pcb_back + 2.5, clr + 12.3 + i*2.54 - 0.32]) cube([0.64, 6, 0.64]);
+  // components — at the top when mounted USB-up
+  translate(flip ? [0, 0, pl] : [0, 0, 0]) rotate(flip ? [0, 180, 0] : [0, 0, 0]) {
+    color("silver") translate([-4.45, pcb_back, clr - 0.3]) cube([8.9, 3.2, 7.3]);   // USB-C
+    color("silver") translate([-6.5, pcb_back, clr + 8.5]) cube([13, 1.8, 6]);       // TF slot
+    for (s = [-1, 1]) {
+      x = s * 8.89;
+      color([0.08, 0.08, 0.08]) translate([x - 1.27, pcb_back, clr + 12.3 - 1.27])
+        cube([2.54, 2.5, 10*2.54 + 2.54]);
+      for (i = [0:10]) color("gold")
+        translate([x - 0.32, pcb_back + 2.5, clr + 12.3 + i*2.54 - 0.32]) cube([0.64, 6, 0.64]);
+    }
   }
 }
 
@@ -262,10 +300,16 @@ module mock_monitor() {
   color([0.03, 0.03, 0.05]) translate([-57, yb - 0.05, zf + 9]) cube([114, 0.1, 36]);  // panel
 }
 
+// Cable routed from the top USB, up through the floor slot, behind the monitor.
 module mock_cable() {
-  color([0.85, 0.85, 0.85]) translate([-5.5, pcb_back + usbc_z_on_pcb - 3, -wall - 16]) cube([11, 6, 16]);
-  color([0.85, 0.85, 0.85]) translate([0, pcb_back + usbc_z_on_pcb, -wall - 30])
-    cylinder(r = 2, h = 15);
+  yb = clip_t + monitor_t;
+  color([0.12, 0.12, 0.12]) {
+    hull() {   // case-top USB up to the floor slot
+      translate([0, pcb_back + usbc_z_on_pcb, pl + wall]) sphere(2);
+      translate([0, yb + clip_t + 1.5, zf]) sphere(2);
+    }
+    translate([0, yb + clip_t + 1.5, zf]) cylinder(r = 2, h = back_arm_h + 10);   // up behind the monitor
+  }
 }
 
 if (part == "case") {
@@ -278,7 +322,8 @@ if (part == "case") {
   color([0.93, 0.93, 0.95]) clip_part();
   bolt();
   mock_monitor();
-  tilted() { color([0.93, 0.93, 0.95]) case_part(); mock_board(); mock_cable(); }
+  tilted() { color([0.93, 0.93, 0.95]) case_part(); mock_board(true); }
+  mock_cable();
 } else if (part == "section") {
   intersection() {
     union() {
