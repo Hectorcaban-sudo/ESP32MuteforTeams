@@ -112,7 +112,7 @@ Press Win+R, type `shell:startup`, and create a shortcut to `pc\csharp\start_hid
 
 ## Case
 
-`case/` has a printable three-part case that clips onto the bottom edge of your monitor: a tray that holds the board, a front bezel frame that clips on, and the monitor clip with a tilt hinge (clicks every 15°, locks with one M5 bolt). The back is closed but slotted so the header pins poke through and stay reachable, and the cable hides up behind the monitor.
+`case/` has a printable three-part case that clips onto the bottom edge of your monitor: a tray that holds the board, a front bezel frame that clips on, and the monitor clip with a tilt hinge (clicks every 15°, locks with one M3 bolt). The back is closed but slotted so the header pins poke through and stay reachable, and the cable hides up behind the monitor.
 
 To print it, open `case/print_plate.scad` in OpenSCAD, enter your measurements, and export the STL. See [case/README.md](case/README.md) for assembly and printing notes.
 

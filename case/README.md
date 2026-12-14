@@ -16,7 +16,7 @@ A three-part case that clips onto the bottom edge of your monitor, with the scre
 
 1. **Drop the board into the tray**, screen facing out. It rests on four corner standoffs; the pins line up with the two slots in the back.
 2. **Clip the front frame on.** It snaps over the tray front and holds the board in place.
-3. **Bolt the tray to the clip** with one **M5 × 12 mm bolt + M5 nut** (press the nut into the hex pocket on the tray's hinge ear first). A GoPro-style M5 thumbscrew also works.
+3. **Bolt the tray to the clip** with one **M3 × 10 mm bolt + M3 nut** (press the nut into the hex pocket on the tray's hinge ear first). 
 4. **Hang it on the monitor** and route the USB cable up through the slot in the clip and the channel behind the monitor.
 
 To change the tilt: loosen the bolt half a turn, tilt until it clicks (every 15°), re-tighten.

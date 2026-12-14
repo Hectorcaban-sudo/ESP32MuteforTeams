@@ -5,7 +5,7 @@
 //           slots, so the back looks tidy but the pins stay reachable); one hinge ear on top
 //   FRAME - front bezel that clips over the tray front and holds the board in
 //   CLIP  - hooks over the bottom edge of the monitor; one hinge ear at its left end
-// The hinge is a lap joint clamped by an M5 x 12 bolt + nut; radial teeth lock the tilt in
+// The hinge is a lap joint clamped by an M3 x 10 bolt + nut; radial teeth lock the tilt in
 // 15-degree steps. The board mounts USB-UP, so the cable exits the top and runs up behind
 // the monitor, hidden (firmware: SCREEN_FLIP 1 to match the inverted board).
 //
@@ -59,10 +59,10 @@ tab_z     = [14, 29];// tab positions from pocket bottom (avoid BOOT/RST at ~8 m
 hinge_r     = 7.5;   // ear radius around the bolt
 clip_ear_t  = 4.0;   // clip ear thickness (lies flat on the bed when printing)
 case_ear_t  = 6.0;   // case ear thickness (holds the nut pocket)
-hole_d      = 5.3;   // M5 bolt hole
+hole_d      = 3.4;   // M3 bolt hole
 hinge_clear = 1.5;   // clearance between each ear and the other part
-nut_af      = 8.2;   // M5 nut across flats (+ clearance)
-nut_h       = 4.2;   // nut pocket depth
+nut_af      = 5.6;   // M3 nut across flats (+ clearance)
+nut_h       = 2.6;   // nut pocket depth (M3 nut ~2.4 mm)
 teeth       = 24;    // radial teeth: 24 = a click every 15 degrees (0 = smooth friction joint)
 tooth_h     = 0.8;   // tooth height at the rim
 tooth_clear = 0.1;   // extra gap between the meshed tooth faces
@@ -254,10 +254,10 @@ module case_part()  { tray_part(); }   // back-compat alias
 module clip_part()  { union() { clip(); clip_hinge(); } }
 module tilted() translate([0, hinge_y, ax_z]) rotate([-tilt, 0, 0]) translate([0, -hinge_y, -ax_z]) children();
 module bolt() color([0.55, 0.55, 0.6]) translate([ear_x, hinge_y, ax_z]) rotate([0, 90, 0]) {
-  cylinder(d = 4.9, h = 12);                                            // M5 x 12
+  cylinder(d = 3.0, h = 10);                                            // M3 x 10
   translate([0, 0, -3.5]) cylinder(d = 8.5, h = 3.5);                   // head
   translate([0, 0, case_ear_x + case_ear_t - nut_h - ear_x]) rotate([0, 0, 30])
-    cylinder(r = 8 / sqrt(3), h = 4, $fn = 6);                          // nut
+    cylinder(r = 5.5 / sqrt(3), h = 2.4, $fn = 6);                      // nut
 }
 
 // ---------------- preview-only mock parts ----------------

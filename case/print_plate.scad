@@ -10,7 +10,7 @@
 //
 // Parts: TRAY (holds the board), FRAME (front bezel that clips on), CLIP (monitor hook).
 // Assemble: drop the board into the tray, clip the frame over the front, then bolt the
-// tray's hinge to the clip. Hardware: 1x M5 x 12 mm bolt + 1x M5 nut.
+// tray's hinge to the clip. Hardware: 1x M3 x 10 mm bolt + 1x M3 nut.
 // Material: PETG recommended (the frame and clip arm flex). PLA: 0.2 mm layers, 3 walls.
 
 include <monitor_clip_case.scad>
@@ -31,8 +31,8 @@ clr = 0.3;           // clearance around the board
 teeth = 24;          // 24 = a click every 15 deg, 36 = every 10, 0 = smooth friction
 
 /* [Printer fit] */
-hole_d = 5.3;        // bolt hole (raise if the M5 bolt won't go through)
-nut_af = 8.2;        // nut pocket across flats (raise if the nut won't press in)
+hole_d = 3.4;        // bolt hole (raise if the M3 bolt won't go through)
+nut_af = 5.6;        // nut pocket across flats (raise if the nut won't press in)
 spacing = 7;         // gap between parts on the plate
 
 /* [Hidden] */
