@@ -10,7 +10,7 @@
 //
 // Parts: TRAY (holds the board), FRAME (front bezel that clips on), CLIP (monitor hook).
 // Assemble: drop the board into the tray, clip the frame over the front, then bolt the
-// tray's hinge to the clip. Hardware: 1x M3 x 10 mm bolt + 1x M3 nut.
+// tray's hinge to the clip. Hardware: 1x M3 x 10 mm flat-head (countersunk) screw + 1x M3 nut.
 // Material: PETG recommended (the frame and clip arm flex). PLA: 0.2 mm layers, 3 walls.
 
 include <monitor_clip_case.scad>

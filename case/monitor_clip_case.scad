@@ -5,7 +5,7 @@
 //           slots, so the back looks tidy but the pins stay reachable); one hinge ear on top
 //   FRAME - front bezel that clips over the tray front and holds the board in
 //   CLIP  - hooks over the bottom edge of the monitor; one hinge ear at its left end
-// The hinge is a lap joint clamped by an M3 x 10 bolt + nut; radial teeth lock the tilt in
+// The hinge is a lap joint clamped by an M3 x 10 flat-head screw + nut (the clip ear is countersunk); radial teeth lock the tilt in
 // 15-degree steps. The board mounts USB-UP, so the cable exits the top and runs up behind
 // the monitor, hidden (firmware: SCREEN_FLIP 1 to match the inverted board).
 //
@@ -63,6 +63,8 @@ hole_d      = 3.4;   // M3 bolt hole
 hinge_clear = 1.5;   // clearance between each ear and the other part
 nut_af      = 5.6;   // M3 nut across flats (+ clearance)
 nut_h       = 2.6;   // nut pocket depth (M3 nut ~2.4 mm)
+csk_dia     = 6.4;   // countersink diameter on the clip ear for an M3 flat-head screw (0 = none)
+csk_depth   = 1.6;   // countersink depth
 teeth       = 24;    // radial teeth: 24 = a click every 15 degrees (0 = smooth friction joint)
 tooth_h     = 0.8;   // tooth height at the rim
 tooth_clear = 0.1;   // extra gap between the meshed tooth faces
@@ -207,6 +209,12 @@ module knuckle(x0, t, base_z, y0, y1) {
   }
 }
 module bolt_hole() translate([-50, hinge_y, ax_z]) rotate([0, 90, 0]) cylinder(d = hole_d, h = 100);
+// Countersink on the clip ear's outer face so an M3 flat-head screw sits flush.
+// Prints cleanly (the cone's wide end is on the bed when the clip is on its side).
+module countersink()
+  if (csk_dia > 0)
+    translate([ear_x - 0.1, hinge_y, ax_z]) rotate([0, 90, 0])
+      cylinder(r1 = csk_dia/2, r2 = hole_d/2, h = csk_depth + 0.1);
 
 function serr_pt(x0, dir, r, a, h) = [x0 + dir*h, hinge_y + r*cos(a), ax_z + r*sin(a)];
 // Radial teeth on the plane X = x0, growing in direction dir (+1/-1). Tooth height grows
@@ -231,6 +239,7 @@ module clip_hinge() {
       serration(mesh_x, +1, 0);
     }
     bolt_hole();
+    countersink();
   }
 }
 
