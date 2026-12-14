@@ -1,69 +1,63 @@
-// print_plate.scad - print-ready layout for the Teams mute button monitor mount
+// print_plate.scad - print-ready layout for the Teams mute button monitor mount.
 //
 // Open this file in OpenSCAD (keep monitor_clip_case.scad in the same folder).
 //   1. Set your measurements below (or in Window > Customizer).
 //   2. Render (F6), then File > Export > Export as STL.
-//   3. Slice: both parts are already in print orientation - the case on its front face,
-//      the clip on its left side (hinge ear flat on the bed). No supports needed.
+//   3. Slice. FRAME and CLIP need no supports. The TRAY prints standing up: its back,
+//      sides and front are support-free, but turn on supports for the HINGE EAR only
+//      (the small toothed tab at the top) — a "support on build plate" touching height
+//      just below the ear is enough.
 //
-// Hardware: 1x M5 x 12 mm bolt + 1x M5 nut. Add a washer under the head if you have one.
-// Material: PETG recommended (snap tabs and clip arm flex). PLA: 0.2 mm layers, 3 walls.
+// Parts: TRAY (holds the board), FRAME (front bezel that clips on), CLIP (monitor hook).
+// Assemble: drop the board into the tray, clip the frame over the front, then bolt the
+// tray's hinge to the clip. Hardware: 1x M5 x 12 mm bolt + 1x M5 nut.
+// Material: PETG recommended (the frame and clip arm flex). PLA: 0.2 mm layers, 3 walls.
 
 include <monitor_clip_case.scad>
 
 /* [What to print] */
-// Which parts go on the plate
-print_parts = "both"; // [both, case, clip]
+print_parts = "all"; // [all, tray, frame, clip]
 
 /* [Your monitor - measure these] */
-// Thickness of the monitor's bottom edge, front to back, ~10 mm up (mm)
-monitor_t = 15;
-// Height of the front lip in front of the bezel - keep it below your bezel height (mm)
-front_lip_h = 6;
-// Inward bump on the back arm: bigger = tighter grip on the monitor (mm)
-grip = 1.0;
+monitor_t = 15;      // thickness of the monitor's bottom edge, front to back (~10 mm up)
+front_lip_h = 6;     // height of the clip's front lip (keep below your bezel height)
+grip = 1.0;          // inward bump on the back arm (bigger = tighter grip)
 
 /* [Your board - measure with calipers] */
-// Front of the screen glass to the back of the circuit board, not counting parts on the back (mm)
-stack = 5.0;
-// Clearance around the board in its pocket (raise if it's too tight to snap in)
-clr = 0.3;
+stack = 5.0;         // front of the screen glass to the back of the PCB
+clr = 0.3;           // clearance around the board
 
 /* [Hinge] */
-// Radial teeth: 24 = a click every 15 degrees, 36 = every 10, 0 = smooth friction joint
-teeth = 24;
+teeth = 24;          // 24 = a click every 15 deg, 36 = every 10, 0 = smooth friction
 
 /* [Printer fit] */
-// Bolt hole: raise if the M5 bolt won't go through
-hole_d = 5.3;
-// Nut pocket across flats: raise if the nut won't press in
-nut_af = 8.2;
-// Space between the two parts on the plate (mm)
-spacing = 8;
+hole_d = 5.3;        // bolt hole (raise if the M5 bolt won't go through)
+nut_af = 8.2;        // nut pocket across flats (raise if the nut won't press in)
+spacing = 7;         // gap between parts on the plate
 
 /* [Hidden] */
-part = "none";   // stop the model file from drawing its own preview
+part = "none";
 
-// Each part's height range in the model (Z) - becomes its length on the bed.
-case_z0 = -wall;                        case_z1 = ax_z + hinge_r;
-clip_z0 = ax_z - hinge_r;               clip_z1 = zf + back_arm_h + 3;
-clip_d_total = clip_d + 1.2;            // clip depth incl. the lead-in flare
+// print heights (model Z range) -> length on the bed
+tray_z0  = -wall;              tray_z1  = ax_z + hinge_r;
+frame_z0 = -wall;             frame_z1 = pl + wall;
+clip_z0  = ax_z - hinge_r;     clip_z1  = zf + back_arm_h + 3;
+clip_d_total = clip_d + 1.2;
 
-// CASE: front face (model Y = 0) on the bed, centred on its height range.
-module case_on_bed() rotate([90, 0, 0]) translate([0, 0, -(case_z0 + case_z1) / 2]) case_part();
-// CLIP: left side (model X = -clip_w/2, where the hinge ear is) on the bed, so the
-// U-shaped profile and the ear print as flat layers - strongest for the flexing arm.
-module clip_on_bed()
-  translate([(clip_z0 + clip_z1) / 2, -clip_d_total / 2, clip_w / 2]) rotate([0, -90, 0]) clip_part();
+// TRAY: printed standing upright (back/sides/front vertical = support-free; the hinge
+// ear at the top is the only part that wants support).
+module tray_on_bed()  translate([0, 0, wall]) tray_part();
+// FRAME: beveled front face on the bed, skirt pointing up.
+module frame_on_bed() rotate([90, 0, 0]) translate([0, 0, -(frame_z0 + frame_z1) / 2]) frame_part();
+// CLIP: left side on the bed (hinge ear flat), U-profile as flat layers.
+module clip_on_bed()  translate([(clip_z0 + clip_z1) / 2, -clip_d_total / 2, clip_w / 2]) rotate([0, -90, 0]) clip_part();
 
-case_len = case_z1 - case_z0;           // along bed Y
-clip_len = clip_z1 - clip_z0;           // along bed X
+clip_len = clip_z1 - clip_z0;
 
-if (print_parts == "both") {
-  translate([-(ow / 2 + spacing / 2), 0, 0]) case_on_bed();
-  translate([clip_len / 2 + spacing / 2, 0, 0]) clip_on_bed();
-} else if (print_parts == "case") {
-  case_on_bed();
-} else if (print_parts == "clip") {
-  clip_on_bed();
-}
+if (print_parts == "all") {
+  translate([-(ow + spacing), 0, 0]) tray_on_bed();
+  frame_on_bed();
+  translate([ow/2 + clip_len/2 + spacing, 0, 0]) clip_on_bed();
+} else if (print_parts == "tray")  tray_on_bed();
+else if (print_parts == "frame") frame_on_bed();
+else if (print_parts == "clip")  clip_on_bed();

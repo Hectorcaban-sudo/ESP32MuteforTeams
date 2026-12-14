@@ -1,17 +1,17 @@
 // Monitor-clip case for Waveshare ESP32-C6-Touch-LCD-1.47 (Teams mute button)
 //
-// Two printed parts joined by a tilt hinge:
-//   CLIP - hooks over the bottom edge of the monitor, one hinge ear at its left end
-//   CASE - holds the board, one hinge ear on top
-// The hinge is a lap joint: one ear on the clip, one on the case, clamped by an M5 x 12 bolt
-// and nut. Radial teeth on the touching faces lock the tilt in 15-degree steps.
-// The board snaps in from the back (display facing out) and the back stays OPEN so the
-// header pins, TF slot and BOOT/RST stay reachable. The board is mounted USB-DOWN so the
-// cable drops to the desk (firmware: SCREEN_FLIP 1 if the picture is upside down).
+// Three printed parts:
+//   TRAY  - holds the board; closed, slotted back (the header pins poke through two long
+//           slots, so the back looks tidy but the pins stay reachable); one hinge ear on top
+//   FRAME - front bezel that clips over the tray front and holds the board in
+//   CLIP  - hooks over the bottom edge of the monitor; one hinge ear at its left end
+// The hinge is a lap joint clamped by an M5 x 12 bolt + nut; radial teeth lock the tilt in
+// 15-degree steps. The board mounts USB-UP, so the cable exits the top and runs up behind
+// the monitor, hidden (firmware: SCREEN_FLIP 1 to match the inverted board).
 //
-// Print: use print_plate.scad - it lays the CASE on its front face and the CLIP on its
-// left side (ear flat on the bed). No supports. PETG recommended (the snap tabs and clip
-// arm flex); PLA works with 0.2 mm layers, 3 walls.
+// Assemble: drop the board into the tray, clip the frame over the front, bolt the tray to
+// the clip. Print with print_plate.scad: frame and clip need no supports; the tray prints
+// standing up, support-free except the hinge ear. PETG recommended; PLA at 0.2 mm, 3 walls.
 // Preview: part = "assembly" (change tilt to see other angles).
 //
 // >>> MEASURE YOUR MONITOR: set monitor_t to the thickness of the monitor's bottom
@@ -95,61 +95,73 @@ module rrect(w, h, r) { offset(r) offset(-r) square([w, h], center=true); }
 // extrude a 2-D shape drawn in (X, Z) between Y = y0 and Y = y1
 module xz(y0, y1) translate([0, y1, 0]) rotate([90, 0, 0]) linear_extrude(y1 - y0) children();
 
-// Outer body: a flat front face inset by front_bevel, chamfered back to the full
-// width over bevel_depth, then straight to the back. Prints front-face-down; the
-// chamfer's underside is ~40 deg from vertical, so it needs no supports.
-module body_solid() {
-  hull() {
-    xz(0, 0.01) translate([0, pl/2])
-      rrect(ow - 2*front_bevel, pl + 2*wall - 2*front_bevel, corner_r - front_bevel);
-    xz(bevel_depth, depth) translate([0, pl/2]) rrect(ow, pl + 2*wall, corner_r);
-  }
-}
+// ---- Tray + front frame (board drops into the tray, frame clips over the front) ----
+frame_t     = 1.8;   // front bezel thickness in front of the screen
+frame_wall  = 1.6;   // thickness of the frame skirt that grips the tray
+skirt_h     = 5.0;   // how far the skirt reaches back along the tray
+back_wall_t = 1.8;   // tray back wall thickness
+tray_gap    = 0.3;   // fit clearance of the frame skirt over the tray
+pin_slot_w  = 4.2;   // width of each pin-row slot in the back
+tray_back   = pcb_back + 2.2;         // inner face of the tray back wall (clears the SD slot)
+tray_depth  = tray_back + back_wall_t;
+hdr_z0 = clr + 12.3 - 1.27;           // header block start/length (Z) before the USB-up flip
+hdr_len = 10*2.54 + 2.54;
+scr_win = [board_w - 2*lip_overlap, board_l - 2*lip_overlap, board_r - lip_overlap];
 
-module shell() {
+// TRAY: closed, slotted back; open front; hinge sits on top.
+module tray() {
   difference() {
-    body_solid();
-    // board pocket (open at back)
-    xz(lip_t, depth + 1) translate([0, pl/2]) rrect(pw, pl, board_r + clr);
-    // screen window, chamfered at the front face so the glass sits recessed
-    hull() {
-      xz(-1, 0.01) translate([0, pl/2])
-        rrect(board_w - 2*lip_overlap + 2*screen_chamfer,
-              board_l - 2*lip_overlap + 2*screen_chamfer, board_r - lip_overlap + screen_chamfer);
-      xz(lip_t - 0.01, lip_t + 0.1) translate([0, pl/2])
-        rrect(board_w - 2*lip_overlap, board_l - 2*lip_overlap, board_r - lip_overlap);
-    }
-    // Board mounted USB-UP (flipped 180 deg in-plane) so the cable exits at the TOP and
-    // runs up behind the monitor, hidden. Set firmware SCREEN_FLIP 1 to match.
-    // USB-C opening in the TOP wall, at centre — clears the left-offset hinge.
-    translate([0, 0, pl]) rotate([0, 180, 0])
-      translate([-usb_w/2, pcb_back + usbc_z_on_pcb - usb_h/2, -wall - 1])
-        cube([usb_w, depth, wall + 2]);
-    // BOOT / RST pin-holes (follow the flipped board — now near the top)
+    xz(0, tray_depth) translate([0, pl/2]) rrect(ow, pl + 2*wall, corner_r);
+    // board cavity, open at the front
+    xz(-1, tray_back) translate([0, pl/2]) rrect(pw, pl, board_r + clr);
+    // two long slots over the header rows (pins poke through; board mounted USB-up)
     translate([0, 0, pl]) rotate([0, 180, 0])
       for (s = [-1, 1])
-        translate([s*(pw/2 + wall/2), pcb_back + 1.2, clr + btn_from_usb])
-          cube([wall + 2, 2.4, 3.2], center=true);
-    // snap tab slits + thinning
-    for (s = [-1, 1], z = tab_z) {
-      x_in = s*pw/2;
-      // two slits
-      for (dz = [-0.8, tab_len_z])
-        translate([s > 0 ? x_in - 0.1 : x_in - wall - 0.1, lip_t + 0.3, z + dz])
-          cube([wall + 0.2, depth, 0.8]);
-      // thin the tab from the outside
-      translate([s > 0 ? x_in + tab_t : x_in - wall - 0.1, lip_t + 0.3, z])
-        cube([wall - tab_t + 0.1, depth, tab_len_z]);
+        translate([s*8.89 - pin_slot_w/2, tray_back - 0.5, hdr_z0])
+          cube([pin_slot_w, back_wall_t + 1, hdr_len]);
+    // central vent slot: tidies the back and, printed front-down, keeps the back wall
+    // as narrow strips that bridge without support
+    translate([-3.5, tray_back - 0.5, 8]) cube([7, back_wall_t + 1, pl - 16]);
+    // USB-C + cable opening: through the top wall and the back wall behind the connector
+    translate([-usb_w/2, lip_t, pl - 1]) cube([usb_w, tray_depth + 1, wall + 2]);
+    translate([-7, tray_back - 0.5, pl - 8]) cube([14, back_wall_t + 1, 9]);
+    // groove for the frame's snap ridge, down both side walls
+    for (sx = [-1, 1]) translate([sx*ow/2, skirt_h - 1.4, pl/2])
+      cylinder(r = 0.7, h = pl - 16, center = true);
+  }
+  // standoffs the PCB back rests against (board corners, clear of the pin rows)
+  for (sx = [-1, 1], sz = [4, pl - 4])
+    translate([sx*11.3 - (sx > 0 ? 0 : 2.0), pcb_back, sz - 1.5])
+      cube([2.0, tray_back - pcb_back + 0.01, 3]);
+}
+
+// FRONT FRAME: beveled bezel + screen window, skirt grips the tray (top left open).
+module frame() {
+  difference() {
+    union() {
+      // beveled front plate (modern look) + inner lip overlapping the glass
+      hull() {
+        xz(-frame_t, -frame_t + 0.01) translate([0, pl/2])
+          rrect(ow - 2*front_bevel, pl + 2*wall - 2*front_bevel, corner_r - front_bevel);
+        xz(-frame_t + bevel_depth, lip_t) translate([0, pl/2]) rrect(ow, pl + 2*wall, corner_r);
+      }
+      // skirt gripping the tray (open at the top for the hinge + USB/cable)
+      difference() {
+        xz(0, skirt_h) translate([0, pl/2]) rrect(ow + 2*frame_wall, pl + 2*wall + 2*frame_wall, corner_r + frame_wall);
+        xz(-1, skirt_h + 1) translate([0, pl/2]) rrect(ow + 2*tray_gap, pl + 2*wall + 2*tray_gap, corner_r + tray_gap);
+        translate([-ow, -1, pl - 1]) cube([2*ow, skirt_h + 2, 2*wall + frame_wall + 4]);  // open top
+      }
+      // snap ridges that catch the tray groove
+      for (sx = [-1, 1]) translate([sx*(ow/2 + tray_gap), skirt_h - 1.4, pl/2])
+        cylinder(r = 0.65, h = pl - 18, center = true);
+    }
+    // screen window, chamfered at the front face so the glass looks inset
+    hull() {
+      xz(-frame_t - 1, -frame_t + 0.01) translate([0, pl/2])
+        rrect(scr_win[0] + 2*screen_chamfer, scr_win[1] + 2*screen_chamfer, scr_win[2] + screen_chamfer);
+      xz(lip_t - 0.01, lip_t + 0.1) translate([0, pl/2]) rrect(scr_win[0], scr_win[1], scr_win[2]);
     }
   }
-  // catches: flat face holds the PCB back, ramp faces the back for snap-in
-  for (s = [-1, 1], z = tab_z)
-    translate([s*pw/2, 0, z])
-      mirror([s < 0 ? 1 : 0, 0, 0])
-        hull() {
-          translate([-catch_d, pcb_back + 0.1, 0]) cube([catch_d, 0.01, tab_len_z]);
-          translate([-0.01, pcb_back + 0.1 + 2.5, 0]) cube([0.01, 0.01, tab_len_z]);
-        }
 }
 
 module clip() {
@@ -236,8 +248,10 @@ module case_hinge() {
   }
 }
 
-module case_part() { union() { shell(); case_hinge(); } }
-module clip_part() { union() { clip(); clip_hinge(); } }
+module tray_part()  { union() { tray(); case_hinge(); } }
+module frame_part() { frame(); }
+module case_part()  { tray_part(); }   // back-compat alias
+module clip_part()  { union() { clip(); clip_hinge(); } }
 module tilted() translate([0, hinge_y, ax_z]) rotate([-tilt, 0, 0]) translate([0, -hinge_y, -ax_z]) children();
 module bolt() color([0.55, 0.55, 0.6]) translate([ear_x, hinge_y, ax_z]) rotate([0, 90, 0]) {
   cylinder(d = 4.9, h = 12);                                            // M5 x 12
@@ -312,24 +326,28 @@ module mock_cable() {
   }
 }
 
-if (part == "case") {
-  case_part();
+if (part == "tray" || part == "case") {
+  tray_part();
+} else if (part == "frame") {
+  frame_part();
 } else if (part == "clip") {
   clip_part();
-} else if (part == "showcase") {
-  color([0.93, 0.93, 0.95]) { tilted() case_part(); clip_part(); }
 } else if (part == "assembly") {
   color([0.93, 0.93, 0.95]) clip_part();
   bolt();
   mock_monitor();
-  tilted() { color([0.93, 0.93, 0.95]) case_part(); mock_board(true); }
+  tilted() {
+    color([0.90, 0.90, 0.93]) tray_part();
+    mock_board(true);
+    color([0.74, 0.75, 0.80]) frame_part();
+  }
   mock_cable();
 } else if (part == "section") {
   intersection() {
     union() {
       color([0.93, 0.93, 0.95]) clip_part(); mock_monitor(); bolt();
-      tilted() { color([0.93, 0.93, 0.95]) case_part(); mock_board(); }
+      tilted() { color([0.90,0.90,0.93]) tray_part(); mock_board(true); color([0.74,0.75,0.80]) frame_part(); }
     }
-    translate([case_ear_x + 2, -50, -80]) cube([100, 200, 300]);
+    translate([0, -50, -80]) cube([60, 200, 300]);
   }
 }
